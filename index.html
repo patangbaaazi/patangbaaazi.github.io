@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="hi-Latn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patang Baazi</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#3d9be9"><link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="Patang Baazi is a Hinglish kite-flying arcade game. Drag or use arrow keys to fly the kite, collect laddoos, dodge crows, and use the manjha power-up to cut rival kites. Bright sky, rooftops, canvas graphics.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#5bbcf0;font-family:system-ui,sans-serif;color:#1c2340}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px}
+#m[hidden]{display:none}
+.c{background:#fff8e7;border-radius:20px;padding:22px;max-width:320px;text-align:center;box-shadow:0 8px 30px #0004}
+h1{margin:0 0 8px;font-size:30px;color:#d6336c}
+p{margin:8px 0;line-height:1.5}
+button{font:700 18px system-ui;border:0;border-radius:99px;padding:12px 30px;background:#d6336c;color:#fff;margin-top:8px;cursor:pointer}
+</style></head><body>
+<canvas id="v"></canvas>
+<div id="m"><div class="c"><h1 id="t">🪁 Patang Baazi</h1>
+<p id="d">Ungli ghumao, patang udao!<br>🟡 Laddoo pakdo: +10<br>🐦 Kauwe aur dushman patang se bacho<br>✨ Manjha lo, phir 6 second tak sabko kaato!<br>🎆 Har 25 second mein naya level, aur tez hawa!</p>
+<button id="b">Udao!</button></div></div>
+<script>
+const cv=document.getElementById('v'),x=cv.getContext('2d'),$=i=>document.getElementById(i);
+let W,H,run=false,k={x:0,y:0},to={x:0,y:0},items=[],pops=[],score=0,lives=3,time=0,spawn=0,power=0,safe=0,combo=0,best=0,ac,last=0,keys={},level=1,wind=0,windT=8,fw=[],fwT=0;
+try{best=+localStorage.getItem('patangBest')||0}catch(e){}
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);if(!run){k.x=to.x=W/2;k.y=to.y=H*.55}}
+addEventListener('resize',size);size();
+function beep(f,l=.12,type='triangle'){try{const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+l);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+l)}catch(e){}}
+let drag=null;
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY};try{cv.setPointerCapture(e.pointerId)}catch(_){}};
+cv.onpointermove=e=>{if(!drag||!run)return;to.x+=(e.clientX-drag.x)*1.3;to.y+=(e.clientY-drag.y)*1.3;drag={x:e.clientX,y:e.clientY}};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+onkeydown=e=>{keys[e.key]=1;if(e.key.startsWith('Arrow'))e.preventDefault()};onkeyup=e=>keys[e.key]=0;
+$('b').onclick=()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+score=0;lives=3;time=0;spawn=0;power=0;safe=0;combo=0;items=[];pops=[];level=1;wind=0;windT=8;fw=[];k.x=to.x=W/2;k.y=to.y=H*.55;run=true;$('m').hidden=true};
+function add(){const r=Math.random(),type=r<.45?'laddoo':r<.7?'kauwa':r<.93?'patang':'manjha';
+const side=type==='kauwa',dir=Math.random()<.5?1:-1,sp=1+Math.min((level-1)*.18,1.5);
+items.push({type,x:side?(dir>0?-30:W+30):30+Math.random()*(W-60),y:side?80+Math.random()*H*.6:-40,vx:side?dir*150*sp:0,vy:side?0:(130+Math.random()*60)*sp,p:Math.random()*6,hue:Math.random()*360})}
+function pop(t,px,py){pops.push({t,x:px,y:py,a:1})}
+function burst(px,py){const h=Math.random()*360;for(let n=0;n<36;n++){const a=n/36*6.283,v=60+Math.random()*110;fw.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,a:1.4,c:`hsl(${h},95%,${55+Math.random()*25}%)`})}}
+function update(dt){time+=dt;spawn-=dt;power=Math.max(0,power-dt);safe=Math.max(0,safe-dt);
+const s=380*dt;if(keys.ArrowLeft)to.x-=s;if(keys.ArrowRight)to.x+=s;if(keys.ArrowUp)to.y-=s;if(keys.ArrowDown)to.y+=s;
+to.x=Math.max(25,Math.min(W-25,to.x));to.y=Math.max(90,Math.min(H-110,to.y));
+const lv=1+Math.floor(time/25);
+if(lv>level){level=lv;pop('Level '+lv+'! 🎆',W/2,H*.3);for(let n=0;n<4;n++)burst(W*(.15+Math.random()*.7),H*(.12+Math.random()*.35));beep(523,.2);setTimeout(()=>beep(784,.4),150)}
+windT-=dt;if(windT<=0){if(wind){wind=0;windT=6+Math.random()*5}else if(level>1){wind=(Math.random()<.5?-1:1)*(110+Math.min(level,6)*15);windT=4;pop(wind>0?'Tez hawa 👉':'👈 Tez hawa',W/2,H*.4);beep(220,.6,'sine')}else windT=3}
+to.x=Math.max(25,Math.min(W-25,to.x+wind*dt));
+const f=1-Math.pow(.0001,dt);k.x+=(to.x-k.x)*f;k.y+=(to.y-k.y)*f;
+if(spawn<=0){add();spawn=Math.max(.35,.9-(level-1)*.08)}
+for(const i of items){i.x+=(i.vx+(i.type==='patang'?Math.sin(time*2+i.p)*70:0))*dt;i.y+=i.vy*dt;
+if(Math.hypot(i.x-k.x,i.y-k.y)<38){
+ if(i.type==='laddoo'){combo++;const g=10*Math.min(5,1+Math.floor(combo/5));score+=g;pop('+'+g,i.x,i.y);beep(660+combo%10*40);i.dead=1}
+ else if(i.type==='manjha'){power=6;pop('MANJHA POWER!',i.x,i.y);beep(990,.4);i.dead=1}
+ else if(power>0){score+=25;pop('Bo Kaata! +25',i.x,i.y);beep(300,.2,'sawtooth');i.dead=1}
+ else if(safe<=0){lives--;combo=0;safe=1.5;pop('Arre yaar!',i.x,i.y);beep(120,.4,'square');i.dead=1}}}
+items=items.filter(i=>!i.dead&&i.y<H+50&&i.x>-60&&i.x<W+60);
+if(lives<=0){run=false;wind=0;const nr=score>best;if(nr&&score>0){fwT=4}best=Math.max(best,score);try{localStorage.setItem('patangBest',best)}catch(e){}
+$('t').textContent=nr?'🎉 Naya record!':'✂️ Patang kat gayi!';$('d').innerHTML='Score: <b>'+score+'</b><br>Level: '+level+'<br>Best: '+best;$('b').textContent='Phir se udao';$('m').hidden=false}}
+function kite(px,py,r,c1,c2,tilt){x.save();x.translate(px,py);x.rotate(tilt);
+const q=(a,b,c,col)=>{x.fillStyle=col;x.beginPath();x.moveTo(0,0);x.lineTo(...a);x.lineTo(...b);x.lineTo(...c);x.fill()};
+q([0,-r],[r*.85,0],[r*.85,0],c1);q([r*.85,0],[0,r],[0,r],c2);q([0,r],[-r*.85,0],[-r*.85,0],c1);q([-r*.85,0],[0,-r],[0,-r],c2);
+x.strokeStyle='#5a3b1a';x.lineWidth=2;x.beginPath();x.moveTo(0,-r);x.lineTo(0,r);x.moveTo(-r*.85,0);x.quadraticCurveTo(0,-r*.7,r*.85,0);x.stroke();
+x.fillStyle=c2;x.beginPath();x.moveTo(0,r*.8);x.lineTo(r*.35,r*1.4);x.lineTo(-r*.35,r*1.4);x.fill();x.restore()}
+function draw(t){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#3d9be9');g.addColorStop(1,'#ffd9a0');x.fillStyle=g;x.fillRect(0,0,W,H);
+x.fillStyle='#ffffffb0';for(let n=0;n<4;n++){const cx=(n*190+t*.012*(n+1))%(W+160)-80,cy=90+n*H*.17;x.beginPath();x.arc(cx,cy,22,0,7);x.arc(cx+25,cy-10,28,0,7);x.arc(cx+52,cy,20,0,7);x.fill()}
+for(let n=0,px=0;px<W;n++,px+=64){const h=45+(n*37)%55;x.fillStyle=['#b5523b','#c9764a','#8e4a6b'][n%3];x.fillRect(px,H-h,65,h);x.fillStyle='#ffe08a';x.fillRect(px+14,H-h+14,12,14);x.fillRect(px+40,H-h+14,12,14)}
+x.strokeStyle=power>0?'#ff2d95':'#ffffff';x.lineWidth=power>0?3:1.5;x.beginPath();x.moveTo(W/2,H);x.quadraticCurveTo((W/2+k.x)/2+30,(H+k.y)/2+40,k.x,k.y);x.stroke();
+x.textAlign='center';x.textBaseline='middle';
+for(const p of fw){x.globalAlpha=Math.max(0,Math.min(1,p.a));x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,3,0,7);x.fill()}x.globalAlpha=1;
+if(wind){x.strokeStyle='#fff9';x.lineWidth=2;for(let n=0;n<10;n++){const wx=((n*97+t*wind*.004)%(W+80)+W+80)%(W+80)-40,wy=70+(n*131)%(H*.75);x.beginPath();x.moveTo(wx,wy);x.lineTo(wx+35,wy);x.stroke()}}
+for(const i of items){if(i.type==='patang')kite(i.x,i.y,22,`hsl(${i.hue},60%,30%)`,'#222',Math.sin(time*3+i.p)*.3);
+else if(i.type==='kauwa'){x.save();x.translate(i.x,i.y);if(i.vx>0)x.scale(-1,1);x.font='34px serif';x.fillStyle='#000';x.fillText('🐦‍⬛',0,Math.sin(time*12)*3);x.restore()}
+else if(i.type==='laddoo'){x.fillStyle='#ffa61a';x.beginPath();x.arc(i.x,i.y,15,0,7);x.fill();x.fillStyle='#ffd35c';for(let n=0;n<7;n++){x.beginPath();x.arc(i.x+Math.cos(n*2.4)*8,i.y+Math.sin(n*2.4)*8,2.5,0,7);x.fill()}}
+else{x.font='32px serif';x.fillStyle='#000';x.fillText('✨',i.x,i.y)}}
+if(safe<=0||Math.floor(time*10)%2){if(power>0){x.fillStyle='#fff6';x.beginPath();x.arc(k.x,k.y,40+Math.sin(time*10)*3,0,7);x.fill()}
+kite(k.x,k.y,30,'#e5383b','#ffd60a',(to.x-k.x)*.006+Math.sin(t/250)*.08)}
+for(const p of pops){x.globalAlpha=Math.max(0,p.a);x.font='700 20px system-ui';x.lineWidth=4;x.strokeStyle='#fff';x.strokeText(p.t,p.x,p.y);x.fillStyle='#d6336c';x.fillText(p.t,p.x,p.y)}x.globalAlpha=1;
+x.font='700 20px system-ui';x.fillStyle='#fff';x.textAlign='left';x.fillText('Score '+score,14,28);x.fillText('❤️'.repeat(Math.max(0,lives)),14,56);x.textAlign='right';x.fillText('Best '+best,W-14,28);x.textAlign='center';x.fillText('Level '+level,W/2,28);x.textAlign='right';if(power>0)x.fillText('✨ '+Math.ceil(power)+'s',W-14,56)}
+function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(run)update(dt);for(const p of pops){p.y-=40*dt;p.a-=dt}pops=pops.filter(p=>p.a>0);
+if(fwT>0){fwT-=dt;if(Math.random()<dt*3)burst(Math.random()*W,H*(.08+Math.random()*.3))}
+for(const p of fw){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=60*dt;p.a-=dt}fw=fw.filter(p=>p.a>0);draw(t);requestAnimationFrame(loop)}
+function start(d){if(d&&d.run){({score,lives,time}=d);level=1+Math.floor(time/25);run=true;safe=2;$('m').hidden=true}requestAnimationFrame(loop)}
+window.claude?.hot?.snapshot(()=>({run,score,lives,time}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
+</body></html>
